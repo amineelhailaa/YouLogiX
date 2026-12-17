@@ -26,3 +26,7 @@ class ClientRepository(BaseRepository[Client]):
     def get_by_user_id(self, user_id: int) -> Client | None:
         """Return the client linked to this account, or None."""
         return self.db.scalar(select(Client).where(Client.user_id == user_id))
+
+    def get_by_email(self, email: str) -> Client | None:
+        """Return the client with this contact email, or None."""
+        return self.db.scalar(select(Client).where(Client.email == email))
