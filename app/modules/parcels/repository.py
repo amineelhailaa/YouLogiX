@@ -45,6 +45,19 @@ class ParcelRepository(BaseRepository[Parcel]):
         query = select(Parcel).where(Parcel.id == entity_id, Parcel.deleted_at.is_(None))
         return self.db.scalar(query)
 
+    def get_for_update(self, parcel_id: int) -> Parcel | None:
+        """Same as get_by_id(), but lock the row until the transaction ends.
+
+        Other requests that lock the same parcel wait for this one to finish.
+        """
+        query = (
+            select(Parcel)
+            .where(Parcel.id == parcel_id, Parcel.deleted_at.is_(None))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return self.db.scalar(query)
+
     def get_by_tracking_number(self, tracking_number: str) -> Parcel | None:
         """Return the parcel with this number, or None if unknown or deleted."""
         query = select(Parcel).where(

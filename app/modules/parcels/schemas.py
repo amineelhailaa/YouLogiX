@@ -48,6 +48,12 @@ class ParcelAssign(BaseModel):
     courier_id: int
 
 
+class ParcelZoneUpdate(BaseModel):
+    """Zone to move a parcel to, when its own zone is turned off."""
+
+    zone_id: int
+
+
 class ParcelStatusUpdate(BaseModel):
     """New status of a parcel."""
 
