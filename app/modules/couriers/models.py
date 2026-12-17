@@ -7,7 +7,7 @@ from app.core.database import Base
 
 
 class Courier(Base):
-    """Delivery driver."""
+    """Delivery driver. Turned off rather than deleted, because parcels refer to them."""
 
     __tablename__ = "couriers"
 
@@ -16,8 +16,10 @@ class Courier(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), unique=True)
     last_name: Mapped[str] = mapped_column(String(100))
     first_name: Mapped[str] = mapped_column(String(100))
-    phone: Mapped[str] = mapped_column(String(20))
+    # Identifies the courier: two couriers cannot share a number.
+    phone: Mapped[str] = mapped_column(String(20), unique=True)
     vehicle: Mapped[str] = mapped_column(String(100))
+    is_active: Mapped[bool] = mapped_column(default=True)
 
 
 class CourierZone(Base):

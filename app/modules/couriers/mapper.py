@@ -13,6 +13,7 @@ def to_courier_read(courier: Courier) -> CourierRead:
         first_name=courier.first_name,
         phone=courier.phone,
         vehicle=courier.vehicle,
+        is_active=courier.is_active,
     )
 
 

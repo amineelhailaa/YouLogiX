@@ -35,6 +35,7 @@ class CourierRead(BaseModel):
     first_name: str
     phone: str
     vehicle: str
+    is_active: bool
 
 
 class CourierZoneCreate(BaseModel):

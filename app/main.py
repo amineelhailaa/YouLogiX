@@ -2,10 +2,12 @@ from fastapi import FastAPI
 from app.core import models  # noqa: F401  (loads every table, so foreign keys can be resolved)
 from app.core.handlers import register_handlers
 from app.modules.clients.router import router as clients_router
+from app.modules.couriers.router import router as couriers_router
 from app.modules.zones.router import router as zones_router
 app = FastAPI(title="YouLogiX")
 register_handlers(app)
 app.include_router(clients_router)
+app.include_router(couriers_router)
 app.include_router(zones_router)
 
 @app.get("/")
