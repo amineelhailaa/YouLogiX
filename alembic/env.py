@@ -4,8 +4,9 @@ from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
-import app.core.models
-from app.core.database import Base, engine
+import app.core.models  # registers every model in Base.metadata
+from app.core.database import Base, engine  # the database URL comes from .env, not alembic.ini
+
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
