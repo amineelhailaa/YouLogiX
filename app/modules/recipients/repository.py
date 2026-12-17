@@ -38,3 +38,10 @@ class RecipientRepository(BaseRepository[Recipient]):
             .where(Recipient.owner_client_id == owner_client_id)
         )
         return self.db.scalar(query) or 0
+
+    def get_by_owner_and_email(self, owner_client_id: int, email: str) -> Recipient | None:
+        """Return the client's contact with this email, or None."""
+        query = select(Recipient).where(
+            Recipient.owner_client_id == owner_client_id, Recipient.email == email
+        )
+        return self.db.scalar(query)

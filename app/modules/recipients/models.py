@@ -1,6 +1,6 @@
 """ORM model for recipients."""
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -14,6 +14,10 @@ class Recipient(Base):
     """
 
     __tablename__ = "recipients"
+    __table_args__ = (
+        # A client saves each contact once. Other clients may have the same email.
+        UniqueConstraint("owner_client_id", "email", name="uq_recipients_owner_email"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"), index=True)
