@@ -2,6 +2,9 @@
 
 Alembic only sees models that are imported here. Add one import per new model:
 a missing import can make autogenerate produce a migration that drops its table.
+
+app/main.py imports this file too: a foreign key only works if the model of the
+table it points to is loaded.
 """
 
 from app.modules.addresses.models import Address

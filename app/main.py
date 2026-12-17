@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from app.core import models  # noqa: F401  (loads every table, so foreign keys can be resolved)
 from app.core.handlers import register_handlers
 app = FastAPI(title="YouLogiX")
 register_handlers(app)

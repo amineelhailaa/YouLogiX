@@ -7,8 +7,11 @@ from pydantic import AfterValidator, BaseModel, EmailStr, StringConstraints, mod
 # Surrounding spaces are removed before the length is checked.
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+# Single spaces are accepted but not saved: "06 12 34 56 78" becomes "0612345678".
 Phone = Annotated[
-    str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9 ]{8,19}$")
+    str,
+    StringConstraints(strip_whitespace=True, pattern=r"^\+?( ?[0-9]){8,19}$"),
+    AfterValidator(lambda phone: phone.replace(" ", "")),
 ]
 PostalCode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{5}$")]
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
