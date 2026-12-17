@@ -32,6 +32,15 @@ class CourierService(BaseService):
         """Return one page of couriers and the total number of couriers."""
         return self.couriers.list(offset, limit), self.couriers.count()
 
+    def list_by_zone(self, zone_id: int) -> Sequence[Courier]:
+        """Return the active couriers who can deliver in the zone.
+
+        Helps the manager choose who to assign a parcel to. Raises NotFoundError if
+        the zone does not exist.
+        """
+        self.zone_service.get(zone_id)
+        return self.couriers.list_by_zone(zone_id)
+
     def create(self, data: CourierCreate) -> Courier:
         """Create a courier without an account or a zone.
 
