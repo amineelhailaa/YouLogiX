@@ -1,12 +1,13 @@
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.core.exceptions import *
 
 STATUS_CODE : dict[type[BaseError] , int] = {
-    NoteFoundError : 404,
+    NotFoundError : 404,
     ConflictError : 409,
     BusinessRuleError : 422,
-    PermissionError: 403
+    PermissionDeniedError : 403
 }
 
 
@@ -15,7 +16,32 @@ def handle_app_error(request: Request, exception : BaseError)-> JSONResponse :
     return JSONResponse(
         status_code = status_code,
         content={
-            "success": False,
-            "messsage":
+            "detail":exception.message
         }
     )
+
+
+def handle_validation_error(request: Request, exception: RequestValidationError)->JSONResponse:
+    errors = [
+        {
+            "field": ".".join(str(part) for part in error["loc"]),
+            "message": error["msg"]
+        } for error in exception.errors()
+    ]
+
+    return JSONResponse(status_code=422, content={
+        "detail": "invalid data",
+        "errors": errors
+    })
+
+
+def handle_unexpected_error(request: Request, exception: Exception)-> JSONResponse:
+    return JSONResponse(status_code=500, content={
+        "detail": "Internal server error :( !"
+    })
+
+
+def register_handlers(app: FastAPI)-> None:
+    app.add_exception_handler(BaseError, handle_app_error)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(Exception, handle_unexpected_error)

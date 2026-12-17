@@ -7,7 +7,7 @@ class BaseError(Exception):
 
 
 
-class NoteFoundError(BaseError):
+class NotFoundError(BaseError):
     pass
 
 class ConflictError(BaseError):

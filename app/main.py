@@ -1,7 +1,7 @@
 from fastapi import FastAPI
-
-app = FastAPI()
-
+from app.core.handlers import register_handlers
+app = FastAPI(title="YouLogiX")
+register_handlers(app)
 
 @app.get("/")
 async def root():
