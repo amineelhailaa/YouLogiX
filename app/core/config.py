@@ -1,3 +1,5 @@
+"""Application settings, loaded from environment variables and the .env file."""
+
 from functools import lru_cache
 
 from pydantic import SecretStr
@@ -6,6 +8,13 @@ from sqlalchemy import URL
 
 
 class Settings(BaseSettings):
+    """Typed application configuration.
+
+    Environment variables take priority over .env. Fields without a default are
+    required: the application fails at startup if one is missing.
+    """
+
+    # hide_input_in_errors keeps the password out of validation error messages.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     postgres_user: str
@@ -16,6 +25,7 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> URL:
+        """SQLAlchemy connection URL, built from the postgres_* fields."""
         return URL.create(
             drivername="postgresql+psycopg",
             username=self.postgres_user,
@@ -28,6 +38,11 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    """Return the shared Settings instance, created on the first call.
+
+    Use this instead of calling Settings() directly. Because the result is
+    cached, restart the application after changing .env.
+    """
     return Settings()
 
 
