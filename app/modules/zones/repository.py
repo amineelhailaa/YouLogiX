@@ -31,6 +31,10 @@ class ZoneRepository(BaseRepository[Zone]):
         query = select(Zone).order_by(Zone.name, Zone.id).offset(offset).limit(limit)
         return self.db.scalars(query).all()
 
+    def get_by_name(self, name: str) -> Zone | None:
+        """Return the zone with this exact name, active or not, or None."""
+        return self.db.scalar(select(Zone).where(Zone.name == name))
+
     def get_by_postal_code(self, postal_code: str) -> Zone | None:
         """Return the zone covering this postal code, or None if there is none.
 
