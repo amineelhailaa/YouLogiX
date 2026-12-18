@@ -1,12 +1,16 @@
 """Business rules for parcels, their status and their tracking."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.core.service import BaseService
 from app.modules.addresses.service import AddressService
+from app.modules.auth.enums import UserRole
+from app.modules.auth.models import User
+from app.modules.clients.service import ClientService
 from app.modules.couriers.service import CourierService
 from app.modules.notifications.service import NotificationService
 from app.modules.parcels.enums import ParcelStatus
@@ -24,11 +28,17 @@ from app.modules.zones.service import ZoneService
 
 
 class ParcelService(BaseService):
-    """Operations on parcels. Every method that changes a parcel locks it first."""
+    """Operations on parcels. Every method that changes a parcel locks it first.
+
+    Methods that take a user also check that they may see the parcel: a manager
+    sees every parcel, a sender the ones they sent, a courier the ones assigned
+    to them. Any other parcel gives 404, as if it did not exist.
+    """
 
     def __init__(
         self,
         db: Session,
+        client_service: ClientService,
         recipient_service: RecipientService,
         address_service: AddressService,
         zone_service: ZoneService,
@@ -38,6 +48,7 @@ class ParcelService(BaseService):
         super().__init__(db)
         self.parcels = ParcelRepository(db)
         self.history = StatusHistoryRepository(db)
+        self.client_service = client_service
         self.recipient_service = recipient_service
         self.address_service = address_service
         self.zone_service = zone_service
@@ -53,6 +64,12 @@ class ParcelService(BaseService):
             raise NotFoundError(f"Parcel {parcel_id} not found")
         return parcel
 
+    def get_for_user(self, parcel_id: int, user: User) -> Parcel:
+        """Return the parcel if the user may see it, or raise NotFoundError."""
+        parcel = self.get(parcel_id)
+        self._check_access(parcel, user)
+        return parcel
+
     def list(
         self,
         offset: int,
@@ -65,9 +82,31 @@ class ParcelService(BaseService):
         parcels = self.parcels.list(offset, limit, filters, sort_by, descending)
         return parcels, self.parcels.count(filters)
 
-    def list_history(self, parcel_id: int) -> Sequence[StatusHistory]:
+    def list_for_user(
+        self,
+        user: User,
+        offset: int,
+        limit: int,
+        filters: ParcelFilters = ParcelFilters(),
+        sort_by: ParcelSort = ParcelSort.CREATED_AT,
+        descending: bool = True,
+    ) -> tuple[Sequence[Parcel], int]:
+        """Same as list(), limited to the parcels the user may see."""
+        if user.role == UserRole.SENDER:
+            client = self.client_service.get_by_user_id(user.id)
+            if client is None:
+                return [], 0
+            filters = replace(filters, client_id=client.id)
+        elif user.role == UserRole.COURIER:
+            courier = self.courier_service.get_by_user_id(user.id)
+            if courier is None:
+                return [], 0
+            filters = replace(filters, courier_id=courier.id)
+        return self.list(offset, limit, filters, sort_by, descending)
+
+    def list_history(self, parcel_id: int, user: User) -> Sequence[StatusHistory]:
         """Return the status changes of the parcel, oldest first."""
-        self.get(parcel_id)
+        self.get_for_user(parcel_id, user)
         return self.history.list_by_parcel(parcel_id)
 
     def track(self, tracking_number: str) -> tuple[Parcel, str, Sequence[StatusHistory]]:
@@ -105,13 +144,14 @@ class ParcelService(BaseService):
         self.db.commit()
         return parcel
 
-    def update(self, parcel_id: int, data: ParcelUpdate) -> Parcel:
+    def update(self, parcel_id: int, data: ParcelUpdate, user: User) -> Parcel:
         """Change only the fields that were sent.
 
         A new delivery address is only accepted before the parcel is collected.
         The zone is then calculated again, and the courier removed if it changed.
         """
         parcel = self._lock(parcel_id)
+        self._check_access(parcel, user)
         if data.delivery_address_id is not None:
             if parcel.status != ParcelStatus.CREATED:
                 raise BusinessRuleError(
@@ -152,9 +192,7 @@ class ParcelService(BaseService):
         self.db.commit()
         return parcel
 
-    def change_status(
-        self, parcel_id: int, status: ParcelStatus, actor_user_id: int
-    ) -> Parcel:
+    def change_status(self, parcel_id: int, status: ParcelStatus, user: User) -> Parcel:
         """Move the parcel to the next status and notify the client.
 
         The status, its history and the notification are saved together.
@@ -163,6 +201,7 @@ class ParcelService(BaseService):
         next one, or the parcel has no courier.
         """
         parcel = self._lock(parcel_id)
+        self._check_access(parcel, user)
         self._check_zone_is_active(parcel)
         if not can_change_status(parcel.status, status):
             raise BusinessRuleError(
@@ -171,14 +210,15 @@ class ParcelService(BaseService):
         if parcel.courier_id is None:
             raise BusinessRuleError(f"Parcel {parcel_id} has no courier")
         parcel.status = status
-        entry = self._add_history(parcel, actor_user_id)
+        entry = self._add_history(parcel, user.id)
         self.notification_service.notify(entry.id)
         self.db.commit()
         return parcel
 
-    def delete(self, parcel_id: int) -> None:
+    def delete(self, parcel_id: int, user: User) -> None:
         """Hide a parcel that was not collected yet. Its history is kept."""
         parcel = self._lock(parcel_id)
+        self._check_access(parcel, user)
         if parcel.status != ParcelStatus.CREATED:
             raise BusinessRuleError("A parcel cannot be deleted once it is collected")
         self.parcels.delete(parcel)
@@ -192,6 +232,20 @@ class ParcelService(BaseService):
         if parcel is None:
             raise NotFoundError(f"Parcel {parcel_id} not found")
         return parcel
+
+    def _check_access(self, parcel: Parcel, user: User) -> None:
+        """Raise NotFoundError if the user may not see the parcel."""
+        if user.role == UserRole.MANAGER:
+            return
+        if user.role == UserRole.SENDER:
+            client = self.client_service.get_by_user_id(user.id)
+            if client is not None and parcel.client_id == client.id:
+                return
+        if user.role == UserRole.COURIER:
+            courier = self.courier_service.get_by_user_id(user.id)
+            if courier is not None and parcel.courier_id == courier.id:
+                return
+        raise NotFoundError(f"Parcel {parcel.id} not found")
 
     def _find_zone_id(self, client_id: int, recipient_id: int, address_id: int) -> int:
         """Check the delivery address and return the active zone that covers it."""
