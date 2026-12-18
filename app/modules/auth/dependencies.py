@@ -48,3 +48,5 @@ def require_role(*roles: UserRole) -> Callable[[User], None]:
 
 # For routes or routers: dependencies=[ManagerOnly]
 ManagerOnly = Depends(require_role(UserRole.MANAGER))
+CourierOrManager = Depends(require_role(UserRole.MANAGER, UserRole.COURIER))
+SenderOrManager = Depends(require_role(UserRole.MANAGER, UserRole.SENDER))

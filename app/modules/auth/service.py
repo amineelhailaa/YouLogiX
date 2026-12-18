@@ -105,6 +105,15 @@ class AuthService(BaseService):
         self.users.delete(self.get(user_id))
         self.db.commit()
 
+    def set_active(self, user_id: int, is_active: bool) -> None:
+        """Block or unblock an account.
+
+        Does not commit: the caller saves it together with the courier it
+        belongs to.
+        """
+        self.get(user_id).is_active = is_active
+        self.db.flush()
+
     def turn_on(self, user_id: int) -> User:
         """Unblock an account."""
         user = self.get(user_id)

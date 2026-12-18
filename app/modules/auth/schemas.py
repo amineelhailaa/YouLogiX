@@ -34,3 +34,17 @@ class Token(BaseModel):
 
     access_token: str
     token_type: str = "bearer"
+
+
+class PasswordChange(BaseModel):
+    """Current password, and the new one that replaces it."""
+
+    old_password: SecretStr
+    new_password: SecretStr = Field(min_length=8, max_length=100)
+
+
+class AccountCreate(BaseModel):
+    """Login for a courier or a client. The role comes from the profile."""
+
+    email: Email
+    password: SecretStr = Field(min_length=8, max_length=128)
