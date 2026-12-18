@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from app.core import models  # noqa: F401  (loads every table, so foreign keys can be resolved)
 from app.core.handlers import register_handlers
+from app.modules.addresses.router import router as addresses_router
 from app.modules.auth.router import router as auth_router
 from app.modules.clients.router import router as clients_router
 from app.modules.couriers.router import router as couriers_router
@@ -13,6 +14,7 @@ app.include_router(clients_router)
 app.include_router(couriers_router)
 app.include_router(zones_router)
 app.include_router(recipients_router)
+app.include_router(addresses_router)
 
 @app.get("/")
 async def root():
