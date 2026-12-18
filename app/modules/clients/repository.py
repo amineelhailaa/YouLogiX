@@ -23,6 +23,10 @@ class ClientRepository(BaseRepository[Client]):
         )
         return self.db.scalars(query).all()
 
+    def get_for_update(self, client_id: int) -> Client | None:
+        """Return the client and lock the row until the transaction ends."""
+        return self.db.get(Client, client_id, with_for_update=True, populate_existing=True)
+
     def get_by_user_id(self, user_id: int) -> Client | None:
         """Return the client linked to this account, or None."""
         return self.db.scalar(select(Client).where(Client.user_id == user_id))
