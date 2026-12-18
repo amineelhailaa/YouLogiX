@@ -3,6 +3,7 @@
 from fastapi import APIRouter, status
 
 from app.core.pagination import Page, PageQuery
+from app.modules.auth.dependencies import ManagerOnly
 from app.modules.zones.dependencies import ZoneServiceDep
 from app.modules.zones.mapper import to_zone_postal_code_read, to_zone_read
 from app.modules.zones.schemas import (
@@ -13,8 +14,7 @@ from app.modules.zones.schemas import (
     ZoneUpdate,
 )
 
-# TODO: restrict these routes to managers once auth is implemented.
-router = APIRouter(prefix="/zones", tags=["zones"])
+router = APIRouter(prefix="/zones", tags=["zones"], dependencies=[ManagerOnly])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
