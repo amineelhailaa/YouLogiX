@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.core.service import BaseService
+from app.modules.auth.enums import UserRole
+from app.modules.auth.service import AuthService
 from app.modules.couriers.models import Courier, CourierZone
 from app.modules.couriers.repository import CourierRepository, CourierZoneRepository
 from app.modules.couriers.schemas import CourierCreate, CourierUpdate
@@ -15,11 +17,14 @@ from app.modules.zones.service import ZoneService
 class CourierService(BaseService):
     """Operations on couriers. Owns the transaction: only services commit."""
 
-    def __init__(self, db: Session, zone_service: ZoneService) -> None:
+    def __init__(
+        self, db: Session, zone_service: ZoneService, auth_service: AuthService
+    ) -> None:
         super().__init__(db)
         self.couriers = CourierRepository(db)
         self.courier_zones = CourierZoneRepository(db)
         self.zone_service = zone_service
+        self.auth_service = auth_service
 
     def get(self, courier_id: int) -> Courier:
         """Return the courier, active or not, or raise NotFoundError."""
@@ -27,6 +32,10 @@ class CourierService(BaseService):
         if courier is None:
             raise NotFoundError(f"Courier {courier_id} not found")
         return courier
+
+    def get_by_user_id(self, user_id: int) -> Courier | None:
+        """Return the courier linked to this account, or None."""
+        return self.couriers.get_by_user_id(user_id)
 
     def list(self, offset: int, limit: int) -> tuple[Sequence[Courier], int]:
         """Return one page of couriers and the total number of couriers."""
@@ -67,18 +76,45 @@ class CourierService(BaseService):
     def turn_off(self, courier_id: int) -> None:
         """Turn off a courier who no longer works. Their zones and history are kept.
 
+        Their account is blocked at the same time, so they can no longer log in.
+
         Raises BusinessRuleError if they still have undelivered parcels.
         """
         courier = self._lock(courier_id)
         if self.couriers.has_undelivered_parcels(courier_id):
             raise BusinessRuleError(f"Courier {courier_id} still has undelivered parcels")
         self.couriers.delete(courier)
+        if courier.user_id is not None:
+            self.auth_service.set_active(courier.user_id, False)
         self.db.commit()
 
     def turn_on(self, courier_id: int) -> Courier:
-        """Turn a courier back on, with the zones they covered before."""
-        courier = self.get(courier_id)
+        """Turn a courier back on, with the zones they covered before.
+
+        Their account is unblocked at the same time.
+        """
+        courier = self._lock(courier_id)
         courier.is_active = True
+        if courier.user_id is not None:
+            self.auth_service.set_active(courier.user_id, True)
+        self.db.commit()
+        return courier
+
+    def create_account(self, courier_id: int, email: str, password: str) -> Courier:
+        """Create the courier's login. The role is always COURIER.
+
+        The account and its link to the courier are saved together.
+
+        Raises:
+            NotFoundError: The courier does not exist.
+            ConflictError: They already have an account, or the email is used.
+        """
+        courier = self._lock(courier_id)
+        if courier.user_id is not None:
+            raise ConflictError(f"Courier {courier_id} already has an account")
+        user = self.auth_service.add_user(email, password, UserRole.COURIER)
+        user.is_active = courier.is_active
+        courier.user_id = user.id
         self.db.commit()
         return courier
 
