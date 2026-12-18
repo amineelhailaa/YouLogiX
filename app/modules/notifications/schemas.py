@@ -19,3 +19,9 @@ class NotificationRead(BaseModel):
     status: ParcelStatus
     timestamp: datetime
     is_read: bool
+
+
+class UnreadCount(BaseModel):
+    """Number of notifications the client has not read yet."""
+
+    unread: int
