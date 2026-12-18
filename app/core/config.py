@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_host: str = "localhost"
     postgres_port: int = 5432
+
+    # Signs the access tokens: whoever has it can log in as anyone.
+    jwt_secret_key: SecretStr = Field(min_length=32)
+    access_token_minutes: int = Field(default=30, gt=0)
 
     @property
     def database_url(self) -> URL:

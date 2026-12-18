@@ -18,3 +18,6 @@ class BusinessRuleError(BaseError):
 
 class PermissionDeniedError(BaseError):
     pass
+
+class UnauthorizedError(BaseError):
+    pass
